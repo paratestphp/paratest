@@ -301,22 +301,9 @@ final readonly class Options
 
             foreach ($value as $innerValue) {
                 assert(is_string($innerValue) || is_int($innerValue));
-                $innerValue = (string) $innerValue;
-
-                // PHPUnit trims each argument, cuts "--option=value" at the second "=" and
-                // reads an empty "--option=" as "take the next argument", but it trims a
-                // separate value and only reads the value of an option with an optional
-                // value from "--option=value"
-                if (
-                    isset(self::OPTIONS_WITH_OPTIONAL_VALUE_FOR_PHPUNIT[$key])
-                    || (trim($innerValue) !== '' && ! str_contains($innerValue, '='))
-                ) {
-                    $phpunitArgv[] = "--{$key}={$innerValue}";
-                    continue;
+                foreach (self::phpunitArgumentsForOptionValue($key, (string) $innerValue) as $argument) {
+                    $phpunitArgv[] = $argument;
                 }
-
-                $phpunitArgv[] = "--{$key}";
-                $phpunitArgv[] = $innerValue;
             }
         }
 
@@ -976,6 +963,26 @@ final readonly class Options
                 '@see PHPUnit guide, chapter: ' . $chapter,
             ),
         ]);
+    }
+
+    /**
+     * PHPUnit trims each argument, cuts "--option=value" at the second "=" and
+     * reads an empty "--option=" as "take the next argument", but it trims a
+     * separate value and only reads the value of an option with an optional
+     * value from "--option=value"
+     *
+     * @return non-empty-list<string>
+     */
+    public static function phpunitArgumentsForOptionValue(string $option, string $value): array
+    {
+        if (
+            isset(self::OPTIONS_WITH_OPTIONAL_VALUE_FOR_PHPUNIT[$option])
+            || (trim($value) !== '' && ! str_contains($value, '='))
+        ) {
+            return ["--{$option}={$value}"];
+        }
+
+        return ["--{$option}", $value];
     }
 
     /** @return non-empty-string $phpunit the path to phpunit */

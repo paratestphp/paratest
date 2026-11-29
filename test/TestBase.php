@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace ParaTest\Tests;
 
+use Closure;
 use InvalidArgumentException;
 use ParaTest\Options;
 use ParaTest\RunnerInterface;
 use ParaTest\WrapperRunner\WrapperRunner;
 use PHPUnit\Event\Facade;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\TextUI\Configuration\Builder;
+use PHPUnit\TextUI\Configuration\Configuration;
 use PHPUnit\TextUI\Configuration\Registry;
 use ReflectionProperty;
 use Symfony\Component\Console\Input\ArrayInput;
@@ -69,13 +72,32 @@ abstract class TestBase extends TestCase
 
         $input = new ArrayInput($argv, $inputDefinition);
 
-        // Backup the global PHPUnit registry instance and restore after building the Options object,
-        // or options set by tests will leak into all following tests.
+        return self::withPhpunitRegistryRestored(static fn (): Options => Options::fromConsoleInput($input, $cwd ?? __DIR__));
+    }
+
+    /** @param list<string> $argv */
+    final protected function buildPhpunitConfiguration(array $argv): Configuration
+    {
+        return self::withPhpunitRegistryRestored(static fn (): Configuration => (new Builder())->build($argv));
+    }
+
+    /**
+     * Backup the global PHPUnit registry instance and restore it after the build,
+     * or options set by tests will leak into all following tests.
+     *
+     * @param Closure(): T $build
+     *
+     * @return T
+     *
+     * @template T
+     */
+    private static function withPhpunitRegistryRestored(Closure $build): mixed
+    {
         $configurationRegistry = new ReflectionProperty(Registry::class, 'instance');
         $registryBackup        = $configurationRegistry->getValue();
 
         try {
-            return Options::fromConsoleInput($input, $cwd ?? __DIR__);
+            return $build();
         } finally {
             $configurationRegistry->setValue(null, $registryBackup);
         }
