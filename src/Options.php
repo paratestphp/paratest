@@ -42,6 +42,7 @@ use function str_starts_with;
 use function strlen;
 use function substr;
 use function sys_get_temp_dir;
+use function trim;
 use function uniqid;
 use function unserialize;
 
@@ -302,12 +303,13 @@ final readonly class Options
                 assert(is_string($innerValue) || is_int($innerValue));
                 $innerValue = (string) $innerValue;
 
-                // PHPUnit cuts "--option=value" at the second "=" and reads "--option=" as
-                // "take the next argument", but it trims a separate value and only reads the
-                // value of an option with an optional value from "--option=value"
+                // PHPUnit trims each argument, cuts "--option=value" at the second "=" and
+                // reads an empty "--option=" as "take the next argument", but it trims a
+                // separate value and only reads the value of an option with an optional
+                // value from "--option=value"
                 if (
                     isset(self::OPTIONS_WITH_OPTIONAL_VALUE_FOR_PHPUNIT[$key])
-                    || ($innerValue !== '' && ! str_contains($innerValue, '='))
+                    || (trim($innerValue) !== '' && ! str_contains($innerValue, '='))
                 ) {
                     $phpunitArgv[] = "--{$key}={$innerValue}";
                     continue;

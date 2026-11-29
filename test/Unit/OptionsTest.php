@@ -178,6 +178,17 @@ final class OptionsTest extends TestBase
         self::assertFalse($options->configuration->hasCliArguments());
     }
 
+    public function testWhitespaceOnlyValueDoesNotTakeTheNextOptionAsItsValue(): void
+    {
+        $options = $this->createOptionsFromArgv([
+            '--filter' => ' ',
+            '--group' => ['group1'],
+        ]);
+
+        self::assertSame('', $options->configuration->filter());
+        self::assertSame(['group1'], $options->configuration->groups());
+    }
+
     public function testProvidedOptions(): void
     {
         $argv = [
