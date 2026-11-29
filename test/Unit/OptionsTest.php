@@ -103,6 +103,19 @@ final class OptionsTest extends TestBase
         self::assertSame(2, $options->configuration->repeat());
     }
 
+    public function testZeroOptionValuesAreForwardedToWorkers(): void
+    {
+        $options = $this->createOptionsFromArgv([
+            '--filter' => '0',
+            '--order-by' => 'random',
+            '--random-order-seed' => '0',
+        ]);
+
+        self::assertSame('0', $options->configuration->filter());
+        self::assertSame('0', $options->phpunitOptions['filter'] ?? null);
+        self::assertSame('0', $options->phpunitOptions['random-order-seed'] ?? null);
+    }
+
     public function testColorsDefaultsToConfigurationFile(): void
     {
         $options = $this->createOptionsFromArgv([

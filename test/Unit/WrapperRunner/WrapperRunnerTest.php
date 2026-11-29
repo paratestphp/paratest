@@ -1481,6 +1481,16 @@ EOF;
         self::assertStringMatchesFormat($expectedOutput, $runnerResult->output);
     }
 
+    public function testTimeLimitFromConfigurationFile(): void
+    {
+        $this->bareOptions['--configuration'] = $this->fixture('time_limit' . DIRECTORY_SEPARATOR . 'phpunit.xml');
+
+        $runnerResult = $this->runRunner();
+
+        self::assertSame(RunnerInterface::SUCCESS_EXIT, $runnerResult->exitCode);
+        self::assertStringContainsString('This test was aborted after 1 second', $runnerResult->output);
+    }
+
     public function testOpenCloverCodeCoverage(): void
     {
         $tmpDir         = (new TmpDirCreator())->create();
