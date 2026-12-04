@@ -139,6 +139,56 @@ final class OptionsTest extends TestBase
         self::assertSame((new Console())->hasColorSupport(), $options->configuration->colors());
     }
 
+    /** @param non-empty-string $filter */
+    #[DataProvider('provideFilterValues')]
+    public function testOptionValuesAreForwardedUnchangedToPhpunit(string $filter): void
+    {
+        $options = $this->createOptionsFromArgv([
+            '--bootstrap' => '/path/to/boot=strap/bootstrap.php',
+            '--filter' => $filter,
+            '--group' => ['a=b', 'c'],
+        ]);
+
+        self::assertSame($filter, $options->configuration->filter());
+        self::assertSame(['a=b', 'c'], $options->configuration->groups());
+        self::assertSame('/path/to/boot=strap/bootstrap.php', $options->configuration->bootstrap());
+    }
+
+    /** @return iterable<string, array{non-empty-string}> */
+    public static function provideFilterValues(): iterable
+    {
+        yield 'with equals sign' => ['test_with_data_set_name#key=value'];
+        yield 'with several equals signs' => ['a=b=c'];
+        yield 'starting with a dash' => ['--not-an-option'];
+        yield 'with spaces' => ['with some spaces'];
+    }
+
+    public function testLeadingSpacesOfOptionValuesAreForwardedToPhpunit(): void
+    {
+        $options = $this->createOptionsFromArgv(['--log-junit' => ' report.xml']);
+
+        self::assertSame(' report.xml', $options->configuration->logfileJunit());
+    }
+
+    public function testStopOnFailureThresholdIsForwardedToPhpunit(): void
+    {
+        $options = $this->createOptionsFromArgv(['--stop-on-failure' => 2]);
+
+        self::assertSame(2, $options->configuration->stopOnFailureThreshold());
+        self::assertFalse($options->configuration->hasCliArguments());
+    }
+
+    public function testWhitespaceOnlyValueDoesNotTakeTheNextOptionAsItsValue(): void
+    {
+        $options = $this->createOptionsFromArgv([
+            '--filter' => ' ',
+            '--group' => ['group1'],
+        ]);
+
+        self::assertSame('', $options->configuration->filter());
+        self::assertSame(['group1'], $options->configuration->groups());
+    }
+
     public function testProvidedOptions(): void
     {
         $argv = [
