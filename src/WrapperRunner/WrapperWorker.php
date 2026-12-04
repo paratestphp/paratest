@@ -135,8 +135,9 @@ final class WrapperWorker
             }
 
             foreach ($value as $innerValue) {
-                $phpunitArguments[] = "--{$key}";
-                $phpunitArguments[] = (string) $innerValue;
+                foreach (Options::phpunitArgumentsForOptionValue($key, (string) $innerValue) as $argument) {
+                    $phpunitArguments[] = $argument;
+                }
             }
         }
 

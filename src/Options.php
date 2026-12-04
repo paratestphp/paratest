@@ -30,16 +30,19 @@ use function file_exists;
 use function implode;
 use function is_array;
 use function is_bool;
+use function is_int;
 use function is_numeric;
 use function is_string;
 use function min;
 use function preg_match;
 use function realpath;
 use function sprintf;
+use function str_contains;
 use function str_starts_with;
 use function strlen;
 use function substr;
 use function sys_get_temp_dir;
+use function trim;
 use function uniqid;
 use function unserialize;
 
@@ -56,6 +59,20 @@ final readonly class Options
 {
     public const string ENV_KEY_TOKEN        = 'TEST_TOKEN';
     public const string ENV_KEY_UNIQUE_TOKEN = 'UNIQUE_TEST_TOKEN';
+
+    private const array OPTIONS_WITH_OPTIONAL_VALUE_FOR_PHPUNIT = [
+        'colors' => true,
+        'coverage-text' => true,
+        'stop-on-defect' => true,
+        'stop-on-deprecation' => true,
+        'stop-on-error' => true,
+        'stop-on-failure' => true,
+        'stop-on-incomplete' => true,
+        'stop-on-notice' => true,
+        'stop-on-risky' => true,
+        'stop-on-skipped' => true,
+        'stop-on-warning' => true,
+    ];
 
     private const array OPTIONS_TO_KEEP_FOR_PHPUNIT_IN_WORKER = [
         'bootstrap' => true,
@@ -283,7 +300,10 @@ final readonly class Options
             }
 
             foreach ($value as $innerValue) {
-                $phpunitArgv[] = "--{$key}={$innerValue}";
+                assert(is_string($innerValue) || is_int($innerValue));
+                foreach (self::phpunitArgumentsForOptionValue($key, (string) $innerValue) as $argument) {
+                    $phpunitArgv[] = $argument;
+                }
             }
         }
 
@@ -943,6 +963,26 @@ final readonly class Options
                 '@see PHPUnit guide, chapter: ' . $chapter,
             ),
         ]);
+    }
+
+    /**
+     * PHPUnit trims each argument, cuts "--option=value" at the second "=" and
+     * reads an empty "--option=" as "take the next argument", but it trims a
+     * separate value and only reads the value of an option with an optional
+     * value from "--option=value"
+     *
+     * @return non-empty-list<string>
+     */
+    public static function phpunitArgumentsForOptionValue(string $option, string $value): array
+    {
+        if (
+            isset(self::OPTIONS_WITH_OPTIONAL_VALUE_FOR_PHPUNIT[$option])
+            || (trim($value) !== '' && ! str_contains($value, '='))
+        ) {
+            return ["--{$option}={$value}"];
+        }
+
+        return ["--{$option}", $value];
     }
 
     /** @return non-empty-string $phpunit the path to phpunit */
