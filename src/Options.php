@@ -294,7 +294,10 @@ final readonly class Options
         }
 
         $phpunitOptions = array_intersect_key($options, self::OPTIONS_TO_KEEP_FOR_PHPUNIT_IN_WORKER);
-        $phpunitOptions = array_filter($phpunitOptions);
+        $phpunitOptions = array_filter(
+            $phpunitOptions,
+            static fn (mixed $value): bool => $value !== null && $value !== false && $value !== '' && $value !== [],
+        );
 
         $configuration = (new Builder())->build($phpunitArgv);
 
@@ -505,7 +508,6 @@ final readonly class Options
                 null,
                 InputOption::VALUE_REQUIRED,
                 '@see PHPUnit guide, chapter: ' . $chapter,
-                '0',
             ),
             new InputOption(
                 'do-not-report-useless-tests',

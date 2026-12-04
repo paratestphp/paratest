@@ -1,0 +1,7 @@
+<phpunit enforceTimeLimit="true" defaultTimeLimit="1">
+    <testsuites>
+        <testsuite name="time_limit">
+            <file>SleepTest.php</file>
+        </testsuite>
+    </testsuites>
+</phpunit>
