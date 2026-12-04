@@ -10,6 +10,7 @@ use ParaTest\RunnerInterface;
 use ParaTest\WrapperRunner\WrapperRunner;
 use PHPUnit\Event\Facade;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\TestRunner\TestResult\Facade as TestResultFacade;
 use PHPUnit\TextUI\Configuration\Registry;
 use ReflectionProperty;
 use Symfony\Component\Console\Input\ArrayInput;
@@ -99,13 +100,17 @@ abstract class TestBase extends TestCase
             unset($_SERVER[Options::ENV_KEY_UNIQUE_TOKEN]);
         }
 
-        $refProperty = new ReflectionProperty(Facade::class, 'instance');
-        $keep        = $refProperty->getValue(new Facade());
+        $refProperty     = new ReflectionProperty(Facade::class, 'instance');
+        $keep            = $refProperty->getValue(new Facade());
+        $collector       = new ReflectionProperty(TestResultFacade::class, 'collector');
+        $collectorBackup = $collector->getValue();
         $refProperty->setValue(new Facade(), null);
+        $collector->setValue(null, null);
         try {
             $exitCode = $runner->run();
         } finally {
             $refProperty->setValue(new Facade(), $keep);
+            $collector->setValue(null, $collectorBackup);
         }
 
         if ($shouldPutEnvForParatestTestingItSelf) {

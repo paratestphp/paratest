@@ -29,6 +29,7 @@ use SplFileInfo;
 use Symfony\Component\Process\Process;
 
 use function array_diff;
+use function array_filter;
 use function array_intersect;
 use function array_keys;
 use function array_merge;
@@ -688,10 +689,11 @@ final class WrapperRunnerTest extends TestBase
         $codeCoverage = $coveragePhp['codeCoverage'];
         self::assertInstanceOf(ProcessedCodeCoverageData::class, $codeCoverage);
 
-        // Only the line reported by CustomDriver, hit by both tests run in separate workers
+        // Only the line reported by CustomDriver has hits from the two workers.
         $lineCoverage = $codeCoverage->lineCoverage();
         self::assertSame(['Covered.php'], array_keys($lineCoverage));
-        self::assertSame([11], array_keys($lineCoverage['Covered.php']));
+        $coveredLines = array_filter($lineCoverage['Covered.php'], static fn (?array $hits): bool => $hits !== null && $hits !== []);
+        self::assertSame([11], array_keys($coveredLines));
         $testsCoveringLine = $lineCoverage['Covered.php'][11];
         self::assertNotNull($testsCoveringLine);
         self::assertCount(2, $testsCoveringLine);
@@ -724,8 +726,7 @@ final class WrapperRunnerTest extends TestBase
 
         Time: %s, Memory: %s
 
-        OK%s
-        Tests: %s
+        OK (1 test, 1 assertion)
 
         Generating code coverage report in PHP format ... done [%s]
 
@@ -938,7 +939,6 @@ EOF;
         $runnerResult = $this->runRunner();
 
         self::assertSame(RunnerInterface::SUCCESS_EXIT, $runnerResult->exitCode);
-        // The printed summary also counts the outer PHPUnit run; the JUnit log holds only this run
         self::assertSame(11, TestSuite::fromFile(new SplFileInfo($outputFile))->tests);
     }
 

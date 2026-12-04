@@ -6,6 +6,7 @@ namespace ParaTest\WrapperRunner;
 
 use ParaTest\Options;
 use PHPUnit\Logging\TestDox\TestResultCollection as TestDoxTestResultCollection;
+use PHPUnit\Runner\Receipt\OutcomeBuilder;
 use PHPUnit\Runner\TestSuiteSorter;
 use PHPUnit\TestRunner\TestResult\TestResult;
 use PHPUnit\TextUI\Output\Default\ResultPrinter as DefaultResultPrinter;
@@ -133,7 +134,7 @@ final class ResultPrinter
         }
 
         if ($this->options->configuration->executionOrder() === TestSuiteSorter::ORDER_RANDOMIZED) {
-            $write('Random Seed', (string) $this->options->configuration->randomOrderSeed());
+            $write('Random Seed', (string) $this->options->configuration->randomSeed());
         }
 
         $output->write("\n");
@@ -221,6 +222,7 @@ final class ResultPrinter
             $this->options->configuration->displayDetailsOnTestsThatTriggerNotices() || $this->options->configuration->displayDetailsOnAllIssues(),
             $this->options->configuration->displayDetailsOnTestsThatTriggerWarnings() || $this->options->configuration->displayDetailsOnAllIssues(),
             $this->options->configuration->reverseDefectList(),
+            $this->options->configuration->triggeringTestsLimit(),
         );
 
         if ($this->options->configuration->outputIsTestDox()) {
@@ -247,6 +249,7 @@ final class ResultPrinter
                 $this->options->configuration->displayDetailsOnTestsThatTriggerNotices() || $this->options->configuration->displayDetailsOnAllIssues(),
                 $this->options->configuration->displayDetailsOnTestsThatTriggerWarnings() || $this->options->configuration->displayDetailsOnAllIssues(),
                 $this->options->configuration->reverseDefectList(),
+                $this->options->configuration->triggeringTestsLimit(),
             );
         }
 
@@ -255,7 +258,7 @@ final class ResultPrinter
         (new SummaryPrinter(
             $this->printer,
             $this->options->configuration->colors(),
-        ))->print($testResult);
+        ))->print($testResult, (new OutcomeBuilder())->status($testResult, true, false));
     }
 
     /** @param non-empty-string $item */

@@ -97,7 +97,7 @@ final readonly class Options
         'no-configuration' => true,
         'order-by' => true,
         'process-isolation' => true,
-        'random-order-seed' => true,
+        'random-seed' => true,
         'repeat' => true,
         'retry' => true,
         'stop-on-defect' => true,
@@ -267,6 +267,9 @@ final readonly class Options
             $phpunit = substr($phpunit, 1 + strlen($cwd));
         }
 
+        $options['random-seed'] = $options['random-order-seed'];
+        unset($options['random-order-seed']);
+
         $phpunitArgv = [$phpunit];
         foreach ($options as $key => $value) {
             if ($value === null || $value === false) {
@@ -295,6 +298,9 @@ final readonly class Options
 
         $phpunitOptions = array_intersect_key($options, self::OPTIONS_TO_KEEP_FOR_PHPUNIT_IN_WORKER);
         $phpunitOptions = array_filter($phpunitOptions);
+        if ($options['random-seed'] === '0') {
+            $phpunitOptions['random-seed'] = '0';
+        }
 
         $configuration = (new Builder())->build($phpunitArgv);
 

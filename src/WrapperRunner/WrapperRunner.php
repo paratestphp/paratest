@@ -69,8 +69,9 @@ final class WrapperRunner implements RunnerInterface
     private readonly ResultPrinter $printer;
 
     /** @var list<non-empty-list<non-empty-string>> */
-    private array $pending = [];
-    private int $exitcode  = -1;
+    private array $pending         = [];
+    private int $exitcode          = -1;
+    private bool $executionAborted = false;
     /** @var array<positive-int,WrapperWorker> */
     private array $workers = [];
     /** @var array<int,int> */
@@ -211,7 +212,8 @@ final class WrapperRunner implements RunnerInterface
                     $this->exitcode > 0
                     && $this->options->configuration->stopOnFailureThreshold() > 0
                 ) {
-                    $this->pending = [];
+                    $this->executionAborted = $this->executionAborted || $this->pending !== [];
+                    $this->pending          = [];
                 } elseif (($pending = array_shift($this->pending)) !== null) {
                     $worker->assign($pending);
                     $this->batches[$token] += count($pending);
@@ -387,6 +389,8 @@ final class WrapperRunner implements RunnerInterface
                     'unknown' => $testResultSum->numberOfDeprecationsWithUnknownTrigger() + $testResult->numberOfDeprecationsWithUnknownTrigger(),
                 ],
                 array_merge_recursive($testResultSum->retriedTests(), $testResult->retriedTests()),
+                $testResult->wasTimeLimitExceeded() ? $testResult->timeLimitExceededEvent() : ($testResultSum->wasTimeLimitExceeded() ? $testResultSum->timeLimitExceededEvent() : null),
+                $this->executionAborted || $testResultSum->wasExecutionAborted() || $testResult->wasExecutionAborted(),
             );
         }
 
@@ -416,6 +420,7 @@ final class WrapperRunner implements RunnerInterface
         $exitcode = (new ShellExitCodeCalculator())->calculate(
             $this->options->configuration,
             $testResultSum,
+            false,
         );
 
         $this->clearFiles($this->statusFiles);
