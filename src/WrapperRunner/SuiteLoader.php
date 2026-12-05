@@ -17,6 +17,7 @@ use PHPUnit\Runner\Extension\ExtensionBootstrapper;
 use PHPUnit\Runner\Extension\ExtensionFacade;
 use PHPUnit\Runner\Extension\PharLoader;
 use PHPUnit\Runner\Phpt\TestCase as PhptTestCase;
+use PHPUnit\Runner\RandomNumberGeneratorSeeder;
 use PHPUnit\Runner\TestRunHistory\DefaultTestRunHistory;
 use PHPUnit\Runner\TestRunHistory\NullTestRunHistory;
 use PHPUnit\Runner\TestRunHistory\TestRunHistory;
@@ -51,7 +52,6 @@ use function is_int;
 use function is_string;
 use function ksort;
 use function min;
-use function mt_srand;
 use function ob_get_clean;
 use function ob_start;
 use function preg_quote;
@@ -87,8 +87,10 @@ final readonly class SuiteLoader
         }
 
         if (! $this->options->configuration->noExtensions()) {
+            // @phpstan-ignore method.deprecated (can be removed when dropping support for PHPUnit 13)
             if ($this->options->configuration->hasPharExtensionDirectory()) {
                 (new PharLoader($emitter))->loadPharExtensionsInDirectory(
+                    // @phpstan-ignore method.deprecated (can be removed when dropping support for PHPUnit 13)
                     $this->options->configuration->pharExtensionDirectory(),
                 );
             }
@@ -119,9 +121,7 @@ final readonly class SuiteLoader
             $this->shardTests($testSuite, $groups);
         }
 
-        if ($this->options->configuration->executionOrder() === TestSuiteSorter::ORDER_RANDOMIZED) {
-            mt_srand($this->options->configuration->randomOrderSeed());
-        }
+        (new RandomNumberGeneratorSeeder($this->options->configuration))->seed();
 
         if (
             $this->options->configuration->executionOrder() !== TestSuiteSorter::ORDER_DEFAULT ||
@@ -132,6 +132,7 @@ final readonly class SuiteLoader
                 $this->options->configuration->executionOrder(),
                 $this->options->configuration->executionOrderDefects(),
                 $this->options->configuration->resolveDependencies(),
+                $this->options->configuration->randomSeed(),
             );
             if (! $pipeline->isEmpty()) {
                 (new TestSuiteSorter($this->testRunHistory()))->apply($testSuite, $pipeline);

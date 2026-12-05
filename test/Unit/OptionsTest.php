@@ -103,6 +103,59 @@ final class OptionsTest extends TestBase
         self::assertSame(2, $options->configuration->repeat());
     }
 
+    public function testRandomSeedIsForwardedToWorkers(): void
+    {
+        $options = $this->createOptionsFromArgv(['--random-seed' => '42']);
+
+        self::assertTrue($options->configuration->seedRandomNumberGenerators());
+        self::assertSame(42, $options->configuration->randomSeed());
+        self::assertSame('42', $options->phpunitOptions['random-seed']);
+    }
+
+    public function testDeprecatedRandomOrderSeedIsForwardedToWorkersAsRandomSeed(): void
+    {
+        $options = $this->createOptionsFromArgv([
+            '--order-by' => 'random',
+            '--random-order-seed' => '42',
+        ]);
+
+        self::assertTrue($options->configuration->seedRandomNumberGenerators());
+        self::assertSame(42, $options->configuration->randomSeed());
+        self::assertArrayNotHasKey('random-order-seed', $options->phpunitOptions);
+        self::assertSame('42', $options->phpunitOptions['random-seed']);
+    }
+
+    public function testDeprecatedRandomOrderSeedDoesNotSeedRandomNumberGeneratorsWithoutRandomOrder(): void
+    {
+        $options = $this->createOptionsFromArgv(['--random-order-seed' => '42']);
+
+        self::assertFalse($options->configuration->seedRandomNumberGenerators());
+        self::assertArrayNotHasKey('random-order-seed', $options->phpunitOptions);
+        self::assertArrayNotHasKey('random-seed', $options->phpunitOptions);
+    }
+
+    public function testRandomSeedPickedByPhpunitIsForwardedToWorkers(): void
+    {
+        $options = $this->createOptionsFromArgv(['--order-by' => 'random']);
+
+        self::assertTrue($options->configuration->seedRandomNumberGenerators());
+        self::assertSame((string) $options->configuration->randomSeed(), $options->phpunitOptions['random-seed']);
+    }
+
+    public function testRandomSeedIsNotForwardedToWorkersWhenRandomNumberGeneratorsAreNotSeeded(): void
+    {
+        self::assertFalse($this->options->configuration->seedRandomNumberGenerators());
+        self::assertArrayNotHasKey('random-seed', $this->options->phpunitOptions);
+    }
+
+    public function testInvalidRandomSeedIsNotForwardedToWorkers(): void
+    {
+        $options = $this->createOptionsFromArgv(['--random-seed' => '0']);
+
+        self::assertFalse($options->configuration->seedRandomNumberGenerators());
+        self::assertArrayNotHasKey('random-seed', $options->phpunitOptions);
+    }
+
     public function testColorsDefaultsToConfigurationFile(): void
     {
         $options = $this->createOptionsFromArgv([

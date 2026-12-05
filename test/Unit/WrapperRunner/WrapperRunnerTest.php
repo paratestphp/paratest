@@ -29,6 +29,7 @@ use SplFileInfo;
 use Symfony\Component\Process\Process;
 
 use function array_diff;
+use function array_filter;
 use function array_intersect;
 use function array_keys;
 use function array_merge;
@@ -154,7 +155,7 @@ final class WrapperRunnerTest extends TestBase
             '--no-configuration' => true,
             'path' => $this->fixture('common_results'),
             '--order-by' => 'random',
-            '--random-order-seed' => '123',
+            '--random-seed' => '123',
             '--verbose' => true,
         ];
 
@@ -165,7 +166,7 @@ final class WrapperRunnerTest extends TestBase
         $secondOutput = $this->prepareOutputForTestOrderCheck($runnerResultSecond->output);
         self::assertSame($firstOutput, $secondOutput);
 
-        $this->bareOptions['--random-order-seed'] = '321';
+        $this->bareOptions['--random-seed'] = '321';
 
         $runnerResultThird = $this->runRunner();
 
@@ -419,6 +420,19 @@ final class WrapperRunnerTest extends TestBase
         self::assertLessThan($testsBefore, $testsAfter);
     }
 
+    public function testStopOnSkippedReportsTheTestRunAsStopped(): void
+    {
+        $this->bareOptions['--processes']       = '1';
+        $this->bareOptions['--stop-on-skipped'] = true;
+        $this->bareOptions['--filter']          = 'SkippedTest|SuccessTest';
+        $this->bareOptions['path']              = $this->fixture('common_results');
+
+        $runnerResult = $this->runRunner();
+
+        self::assertSame(RunnerInterface::SUCCESS_EXIT, $runnerResult->exitCode);
+        self::assertStringContainsString('STOPPED!', $runnerResult->output);
+    }
+
     public function testRaiseExceptionWhenATestCallsExitWithoutCoverageSingleProcess(): void
     {
         $this->bareOptions['path']        = $this->fixture('exit_tests');
@@ -596,11 +610,23 @@ final class WrapperRunnerTest extends TestBase
     }
 
     /**
-     * A change in '--random-order-seed' must be reflected too in:
+     * A change in '--random-seed' must be reflected too in:
      *
      * @see \ParaTest\Tests\fixtures\deterministic_random\MtRandTest::testMtRandIsDeterministic
      */
     public function testRandomnessIsDeterministic(): void
+    {
+        $this->bareOptions = [
+            '--order-by' => 'random',
+            '--random-seed' => '123',
+            'path' => $this->fixture('deterministic_random'),
+        ];
+
+        $runnerResult = $this->runRunner();
+        self::assertSame(RunnerInterface::SUCCESS_EXIT, $runnerResult->exitCode);
+    }
+
+    public function testRandomnessIsDeterministicWithDeprecatedRandomOrderSeed(): void
     {
         $this->bareOptions = [
             '--order-by' => 'random',
@@ -610,6 +636,7 @@ final class WrapperRunnerTest extends TestBase
 
         $runnerResult = $this->runRunner();
         self::assertSame(RunnerInterface::SUCCESS_EXIT, $runnerResult->exitCode);
+        self::assertStringContainsString('Tests: 1, Assertions: 1, PHPUnit Deprecations: 1.', $runnerResult->output);
     }
 
     public function testTeamcityLog(): void
@@ -688,10 +715,11 @@ final class WrapperRunnerTest extends TestBase
         $codeCoverage = $coveragePhp['codeCoverage'];
         self::assertInstanceOf(ProcessedCodeCoverageData::class, $codeCoverage);
 
-        // Only the line reported by CustomDriver, hit by both tests run in separate workers
+        // Only the line reported by CustomDriver has hits from the two workers.
         $lineCoverage = $codeCoverage->lineCoverage();
         self::assertSame(['Covered.php'], array_keys($lineCoverage));
-        self::assertSame([11], array_keys($lineCoverage['Covered.php']));
+        $coveredLines = array_filter($lineCoverage['Covered.php'], static fn (?array $hits): bool => $hits !== null && $hits !== []);
+        self::assertSame([11], array_keys($coveredLines));
         $testsCoveringLine = $lineCoverage['Covered.php'][11];
         self::assertNotNull($testsCoveringLine);
         self::assertCount(2, $testsCoveringLine);
@@ -724,8 +752,7 @@ final class WrapperRunnerTest extends TestBase
 
         Time: %s, Memory: %s
 
-        OK%s
-        Tests: %s
+        OK (1 test, 1 assertion)
 
         Generating code coverage report in PHP format ... done [%s]
 
@@ -938,7 +965,6 @@ EOF;
         $runnerResult = $this->runRunner();
 
         self::assertSame(RunnerInterface::SUCCESS_EXIT, $runnerResult->exitCode);
-        // The printed summary also counts the outer PHPUnit run; the JUnit log holds only this run
         self::assertSame(11, TestSuite::fromFile(new SplFileInfo($outputFile))->tests);
     }
 

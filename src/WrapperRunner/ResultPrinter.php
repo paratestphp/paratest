@@ -6,7 +6,7 @@ namespace ParaTest\WrapperRunner;
 
 use ParaTest\Options;
 use PHPUnit\Logging\TestDox\TestResultCollection as TestDoxTestResultCollection;
-use PHPUnit\Runner\TestSuiteSorter;
+use PHPUnit\Runner\Receipt\OutcomeBuilder;
 use PHPUnit\TestRunner\TestResult\TestResult;
 use PHPUnit\TextUI\Output\Default\ResultPrinter as DefaultResultPrinter;
 use PHPUnit\TextUI\Output\Printer;
@@ -132,8 +132,8 @@ final class ResultPrinter
             $write('Configuration', $this->options->configuration->configurationFile());
         }
 
-        if ($this->options->configuration->executionOrder() === TestSuiteSorter::ORDER_RANDOMIZED) {
-            $write('Random Seed', (string) $this->options->configuration->randomOrderSeed());
+        if ($this->options->configuration->seedRandomNumberGenerators()) {
+            $write('Random Seed', (string) $this->options->configuration->randomSeed());
         }
 
         $output->write("\n");
@@ -221,6 +221,7 @@ final class ResultPrinter
             $this->options->configuration->displayDetailsOnTestsThatTriggerNotices() || $this->options->configuration->displayDetailsOnAllIssues(),
             $this->options->configuration->displayDetailsOnTestsThatTriggerWarnings() || $this->options->configuration->displayDetailsOnAllIssues(),
             $this->options->configuration->reverseDefectList(),
+            $this->options->configuration->triggeringTestsLimit(),
         );
 
         if ($this->options->configuration->outputIsTestDox()) {
@@ -247,15 +248,18 @@ final class ResultPrinter
                 $this->options->configuration->displayDetailsOnTestsThatTriggerNotices() || $this->options->configuration->displayDetailsOnAllIssues(),
                 $this->options->configuration->displayDetailsOnTestsThatTriggerWarnings() || $this->options->configuration->displayDetailsOnAllIssues(),
                 $this->options->configuration->reverseDefectList(),
+                $this->options->configuration->triggeringTestsLimit(),
             );
         }
 
         $defaultResultPrinter->print($testResult);
 
+        $started     = true;
+        $interrupted = false;
         (new SummaryPrinter(
             $this->printer,
             $this->options->configuration->colors(),
-        ))->print($testResult);
+        ))->print($testResult, (new OutcomeBuilder())->status($testResult, $started, $interrupted));
     }
 
     /** @param non-empty-string $item */

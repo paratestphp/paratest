@@ -23,6 +23,8 @@ use PHPUnit\Runner\Extension\ExtensionFacade;
 use PHPUnit\Runner\Extension\PharLoader;
 use PHPUnit\Runner\Filter\Factory;
 use PHPUnit\Runner\GarbageCollection\GarbageCollectionHandler;
+use PHPUnit\Runner\RandomNumberGeneratorSeeder;
+use PHPUnit\Runner\Receipt\OutcomeBuilder;
 use PHPUnit\Runner\TestRunHistory\DefaultTestRunHistory;
 use PHPUnit\Runner\TestRunHistory\TestRunHistoryHandler;
 use PHPUnit\Runner\TestSuiteLoader;
@@ -37,8 +39,10 @@ use PHPUnit\TextUI\Output\Default\ProgressPrinter\ProgressPrinter;
 use PHPUnit\TextUI\Output\Default\UnexpectedOutputPrinter;
 use PHPUnit\TextUI\Output\DefaultPrinter;
 use PHPUnit\TextUI\Output\NullPrinter;
+use PHPUnit\TextUI\ShellExitCodeCalculator;
 use PHPUnit\TextUI\TestSuiteFilterProcessor;
 use PHPUnit\Util\ExcludeList;
+use SebastianBergmann\Timer\Timer;
 
 use function assert;
 use function class_exists;
@@ -47,7 +51,6 @@ use function file_put_contents;
 use function function_exists;
 use function is_file;
 use function method_exists;
-use function mt_srand;
 use function serialize;
 use function str_contains;
 use function str_ends_with;
@@ -64,6 +67,7 @@ final class ApplicationForWrapperWorker
     private bool $hasBeenBootstrapped = false;
     private Configuration $configuration;
     private TestResultCollector $testdoxResultCollector;
+    private Timer $timer;
 
     /** @param list<string> $argv */
     public function __construct(
@@ -111,9 +115,7 @@ final class ApplicationForWrapperWorker
 
         $emitter->testRunnerStarted();
 
-        if ($this->configuration->executionOrder() === TestSuiteSorter::ORDER_RANDOMIZED) {
-            mt_srand($this->configuration->randomOrderSeed());
-        }
+        (new RandomNumberGeneratorSeeder($this->configuration))->seed();
 
         // The tests of a class must run after the ones they depend on, as PHPUnit does:
         // the order across classes is already decided by the SuiteLoader
@@ -151,6 +153,8 @@ final class ApplicationForWrapperWorker
         ExcludeList::addDirectory(__DIR__);
         $emitter = EventFacade::emitter();
         $emitter->applicationStarted();
+        $this->timer = new Timer();
+        $this->timer->start();
 
         $this->configuration = (new Builder())->build($this->argv);
 
@@ -164,8 +168,10 @@ final class ApplicationForWrapperWorker
 
         $extensionRequiresCodeCoverageCollection = false;
         if (! $this->configuration->noExtensions()) {
+            // @phpstan-ignore method.deprecated (can be removed when dropping support for PHPUnit 13)
             if ($this->configuration->hasPharExtensionDirectory()) {
                 (new PharLoader($emitter))->loadPharExtensionsInDirectory(
+                    // @phpstan-ignore method.deprecated (can be removed when dropping support for PHPUnit 13)
                     $this->configuration->pharExtensionDirectory(),
                 );
             }
@@ -229,6 +235,7 @@ final class ApplicationForWrapperWorker
             new TestRunHistoryHandler(
                 new DefaultTestRunHistory($this->resultCacheFile),
                 EventFacade::instance(),
+                $emitter,
                 false,
             );
         }
@@ -277,6 +284,7 @@ final class ApplicationForWrapperWorker
         EventFacade::emitter()->testRunnerExecutionFinished();
         EventFacade::emitter()->testRunnerFinished();
 
+        $duration = $this->timer->stop()->asSeconds();
         CodeCoverage::instance()->generateReports(new NullPrinter(), $this->configuration);
 
         $result = TestResultFacade::result();
@@ -288,7 +296,18 @@ final class ApplicationForWrapperWorker
 
         file_put_contents($this->testResultFile, serialize($result));
 
-        EventFacade::emitter()->applicationFinished(0);
+        $started     = true;
+        $interrupted = TestResultFacade::wasInterrupted();
+        $exitCode    = (new ShellExitCodeCalculator())->calculate($this->configuration, $result, $interrupted);
+        $outcome     = (new OutcomeBuilder())->build(
+            $result,
+            $exitCode,
+            $started,
+            $interrupted,
+            TestResultFacade::stopCondition(),
+            $duration,
+        );
+        EventFacade::emitter()->applicationFinished($outcome);
     }
 
     private function configureDeprecationTriggers(Configuration $configuration): void

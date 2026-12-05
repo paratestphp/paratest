@@ -97,7 +97,6 @@ final readonly class Options
         'no-configuration' => true,
         'order-by' => true,
         'process-isolation' => true,
-        'random-order-seed' => true,
         'repeat' => true,
         'retry' => true,
         'stop-on-defect' => true,
@@ -297,6 +296,13 @@ final readonly class Options
         $phpunitOptions = array_filter($phpunitOptions);
 
         $configuration = (new Builder())->build($phpunitArgv);
+
+        // Workers get the seed PHPUnit resolved from --random-seed, the deprecated --random-order-seed,
+        // or the one it picked when none was given: so the printed seed reproduces the random
+        // numbers the tests got, and a deprecation or an invalid value is reported only once
+        if ($configuration->seedRandomNumberGenerators()) {
+            $phpunitOptions['random-seed'] = (string) $configuration->randomSeed();
+        }
 
         return new self(
             $configuration,
@@ -737,6 +743,12 @@ final readonly class Options
             ),
             new InputOption(
                 'random-order-seed',
+                null,
+                InputOption::VALUE_REQUIRED,
+                'DEPRECATED, use --random-seed instead. @see PHPUnit guide, chapter: ' . $chapter,
+            ),
+            new InputOption(
+                'random-seed',
                 null,
                 InputOption::VALUE_REQUIRED,
                 '@see PHPUnit guide, chapter: ' . $chapter,

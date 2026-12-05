@@ -387,6 +387,9 @@ final class WrapperRunner implements RunnerInterface
                     'unknown' => $testResultSum->numberOfDeprecationsWithUnknownTrigger() + $testResult->numberOfDeprecationsWithUnknownTrigger(),
                 ],
                 array_merge_recursive($testResultSum->retriedTests(), $testResult->retriedTests()),
+                // ParaTest does not support PHPUnit's --timeout, so the time limit of the test run is never exceeded
+                null,
+                $testResultSum->wasExecutionAborted() || $testResult->wasExecutionAborted(),
             );
         }
 
@@ -413,9 +416,11 @@ final class WrapperRunner implements RunnerInterface
         $this->generateJunitLog();
         $this->generateTestDoxLogs($testdoxResults);
 
-        $exitcode = (new ShellExitCodeCalculator())->calculate(
+        $interrupted = false;
+        $exitcode    = (new ShellExitCodeCalculator())->calculate(
             $this->options->configuration,
             $testResultSum,
+            $interrupted,
         );
 
         $this->clearFiles($this->statusFiles);

@@ -14,10 +14,10 @@ final class MtRandTest extends TestCase
     /**
      * Hardcoded on purpose, the seed is hardcoded too in:
      *
-     * @see \ParaTest\Tests\Unit\Runners\PHPUnit\RunnerTestCase::testRandomnessIsDeterministic
+     * @see \ParaTest\Tests\Unit\WrapperRunner\WrapperRunnerTest::testRandomnessIsDeterministic
      */
     public function testMtRandIsDeterministic(): void
     {
-        self::assertSame(1495656191, mt_rand());
+        self::assertSame(2082953538, mt_rand());
     }
 }
