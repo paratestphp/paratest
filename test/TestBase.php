@@ -49,6 +49,17 @@ abstract class TestBase extends TestCase
      */
     final protected function createOptionsFromArgv(array $argv, ?string $cwd = null): Options
     {
+        // PHPUnit reports issues with the options, like deprecated ones, as events:
+        // they must not end up in the PHPUnit run that runs this test
+        return self::withIsolatedPhpunitEvents(fn (): Options => $this->buildOptions($argv, $cwd));
+    }
+
+    /**
+     * @param array<non-empty-string, non-empty-string|list<non-empty-string>|bool|int|null> $argv
+     * @param non-empty-string|null                                                          $cwd
+     */
+    private function buildOptions(array $argv, ?string $cwd = null): Options
+    {
         $inputDefinition = new InputDefinition();
         Options::setInputDefinition($inputDefinition);
 
@@ -87,40 +98,58 @@ abstract class TestBase extends TestCase
         $output      = new BufferedOutput();
         $runnerClass = $this->runnerClass;
 
-        $options                              = $this->createOptionsFromArgv($this->bareOptions);
-        $shouldPutEnvForParatestTestingItSelf = $options->noTestTokens;
-        $runner                               = new $runnerClass($options, $output);
-        if ($shouldPutEnvForParatestTestingItSelf) {
-            $prevToken       = getenv(Options::ENV_KEY_TOKEN);
-            $prevUniqueToken = getenv(Options::ENV_KEY_UNIQUE_TOKEN);
+        // The Options are built with the same PHPUnit events as the run, like ParaTest does:
+        // issues PHPUnit reports with the options are part of the result of the run
+        $exitCode = self::withIsolatedPhpunitEvents(function () use ($runnerClass, $output): int {
+            $options                              = $this->buildOptions($this->bareOptions);
+            $shouldPutEnvForParatestTestingItSelf = $options->noTestTokens;
+            $runner                               = new $runnerClass($options, $output);
+            if ($shouldPutEnvForParatestTestingItSelf) {
+                $prevToken       = getenv(Options::ENV_KEY_TOKEN);
+                $prevUniqueToken = getenv(Options::ENV_KEY_UNIQUE_TOKEN);
 
-            putenv(Options::ENV_KEY_TOKEN);
-            putenv(Options::ENV_KEY_UNIQUE_TOKEN);
-            unset($_SERVER[Options::ENV_KEY_TOKEN]);
-            unset($_SERVER[Options::ENV_KEY_UNIQUE_TOKEN]);
-        }
+                putenv(Options::ENV_KEY_TOKEN);
+                putenv(Options::ENV_KEY_UNIQUE_TOKEN);
+                unset($_SERVER[Options::ENV_KEY_TOKEN]);
+                unset($_SERVER[Options::ENV_KEY_UNIQUE_TOKEN]);
+            }
 
-        $refProperty     = new ReflectionProperty(Facade::class, 'instance');
-        $keep            = $refProperty->getValue(new Facade());
-        $collector       = new ReflectionProperty(TestResultFacade::class, 'collector');
-        $collectorBackup = $collector->getValue();
-        $refProperty->setValue(new Facade(), null);
-        $collector->setValue(null, null);
-        try {
             $exitCode = $runner->run();
-        } finally {
-            $refProperty->setValue(new Facade(), $keep);
-            $collector->setValue(null, $collectorBackup);
-        }
 
-        if ($shouldPutEnvForParatestTestingItSelf) {
-            putenv(Options::ENV_KEY_TOKEN . '=' . $prevToken);
-            putenv(Options::ENV_KEY_UNIQUE_TOKEN . '=' . $prevUniqueToken);
-            $_SERVER[Options::ENV_KEY_TOKEN]        = $prevToken;
-            $_SERVER[Options::ENV_KEY_UNIQUE_TOKEN] = $prevUniqueToken;
-        }
+            if ($shouldPutEnvForParatestTestingItSelf) {
+                putenv(Options::ENV_KEY_TOKEN . '=' . $prevToken);
+                putenv(Options::ENV_KEY_UNIQUE_TOKEN . '=' . $prevUniqueToken);
+                $_SERVER[Options::ENV_KEY_TOKEN]        = $prevToken;
+                $_SERVER[Options::ENV_KEY_UNIQUE_TOKEN] = $prevUniqueToken;
+            }
+
+            return $exitCode;
+        });
 
         return new RunnerResult($exitCode, $output->fetch());
+    }
+
+    /**
+     * @param callable(): T $callback
+     *
+     * @return T
+     *
+     * @template T
+     */
+    private static function withIsolatedPhpunitEvents(callable $callback): mixed
+    {
+        $facade          = new ReflectionProperty(Facade::class, 'instance');
+        $facadeBackup    = $facade->getValue();
+        $collector       = new ReflectionProperty(TestResultFacade::class, 'collector');
+        $collectorBackup = $collector->getValue();
+        $facade->setValue(null, null);
+        $collector->setValue(null, null);
+        try {
+            return $callback();
+        } finally {
+            $facade->setValue(null, $facadeBackup);
+            $collector->setValue(null, $collectorBackup);
+        }
     }
 
     /**

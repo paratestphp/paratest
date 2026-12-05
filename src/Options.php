@@ -97,7 +97,6 @@ final readonly class Options
         'no-configuration' => true,
         'order-by' => true,
         'process-isolation' => true,
-        'random-seed' => true,
         'repeat' => true,
         'retry' => true,
         'stop-on-defect' => true,
@@ -267,9 +266,6 @@ final readonly class Options
             $phpunit = substr($phpunit, 1 + strlen($cwd));
         }
 
-        $options['random-seed'] = $options['random-order-seed'];
-        unset($options['random-order-seed']);
-
         $phpunitArgv = [$phpunit];
         foreach ($options as $key => $value) {
             if ($value === null || $value === false) {
@@ -298,11 +294,15 @@ final readonly class Options
 
         $phpunitOptions = array_intersect_key($options, self::OPTIONS_TO_KEEP_FOR_PHPUNIT_IN_WORKER);
         $phpunitOptions = array_filter($phpunitOptions);
-        if ($options['random-seed'] === '0') {
-            $phpunitOptions['random-seed'] = '0';
-        }
 
         $configuration = (new Builder())->build($phpunitArgv);
+
+        // Workers get the seed PHPUnit resolved from --random-seed, the deprecated --random-order-seed,
+        // or the one it picked when none was given: so the printed seed reproduces the random
+        // numbers the tests got, and a deprecation or an invalid value is reported only once
+        if ($configuration->seedRandomNumberGenerators()) {
+            $phpunitOptions['random-seed'] = (string) $configuration->randomSeed();
+        }
 
         return new self(
             $configuration,
@@ -743,6 +743,12 @@ final readonly class Options
             ),
             new InputOption(
                 'random-order-seed',
+                null,
+                InputOption::VALUE_REQUIRED,
+                'DEPRECATED, use --random-seed instead. @see PHPUnit guide, chapter: ' . $chapter,
+            ),
+            new InputOption(
+                'random-seed',
                 null,
                 InputOption::VALUE_REQUIRED,
                 '@see PHPUnit guide, chapter: ' . $chapter,

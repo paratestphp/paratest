@@ -155,7 +155,7 @@ final class WrapperRunnerTest extends TestBase
             '--no-configuration' => true,
             'path' => $this->fixture('common_results'),
             '--order-by' => 'random',
-            '--random-order-seed' => '123',
+            '--random-seed' => '123',
             '--verbose' => true,
         ];
 
@@ -166,7 +166,7 @@ final class WrapperRunnerTest extends TestBase
         $secondOutput = $this->prepareOutputForTestOrderCheck($runnerResultSecond->output);
         self::assertSame($firstOutput, $secondOutput);
 
-        $this->bareOptions['--random-order-seed'] = '321';
+        $this->bareOptions['--random-seed'] = '321';
 
         $runnerResultThird = $this->runRunner();
 
@@ -420,6 +420,19 @@ final class WrapperRunnerTest extends TestBase
         self::assertLessThan($testsBefore, $testsAfter);
     }
 
+    public function testStopOnSkippedReportsTheTestRunAsStopped(): void
+    {
+        $this->bareOptions['--processes']       = '1';
+        $this->bareOptions['--stop-on-skipped'] = true;
+        $this->bareOptions['--filter']          = 'SkippedTest|SuccessTest';
+        $this->bareOptions['path']              = $this->fixture('common_results');
+
+        $runnerResult = $this->runRunner();
+
+        self::assertSame(RunnerInterface::SUCCESS_EXIT, $runnerResult->exitCode);
+        self::assertStringContainsString('STOPPED!', $runnerResult->output);
+    }
+
     public function testRaiseExceptionWhenATestCallsExitWithoutCoverageSingleProcess(): void
     {
         $this->bareOptions['path']        = $this->fixture('exit_tests');
@@ -597,11 +610,23 @@ final class WrapperRunnerTest extends TestBase
     }
 
     /**
-     * A change in '--random-order-seed' must be reflected too in:
+     * A change in '--random-seed' must be reflected too in:
      *
      * @see \ParaTest\Tests\fixtures\deterministic_random\MtRandTest::testMtRandIsDeterministic
      */
     public function testRandomnessIsDeterministic(): void
+    {
+        $this->bareOptions = [
+            '--order-by' => 'random',
+            '--random-seed' => '123',
+            'path' => $this->fixture('deterministic_random'),
+        ];
+
+        $runnerResult = $this->runRunner();
+        self::assertSame(RunnerInterface::SUCCESS_EXIT, $runnerResult->exitCode);
+    }
+
+    public function testRandomnessIsDeterministicWithDeprecatedRandomOrderSeed(): void
     {
         $this->bareOptions = [
             '--order-by' => 'random',
@@ -611,6 +636,7 @@ final class WrapperRunnerTest extends TestBase
 
         $runnerResult = $this->runRunner();
         self::assertSame(RunnerInterface::SUCCESS_EXIT, $runnerResult->exitCode);
+        self::assertStringContainsString('Tests: 1, Assertions: 1, PHPUnit Deprecations: 1.', $runnerResult->output);
     }
 
     public function testTeamcityLog(): void

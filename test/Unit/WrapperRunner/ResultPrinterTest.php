@@ -138,13 +138,30 @@ final class ResultPrinterTest extends TestBase
         $this->printer = new ResultPrinter($this->output, $this->createOptionsFromArgv([
             '--configuration' => $pathToConfig,
             '--order-by' => 'random',
-            '--random-order-seed' => (string) $random_seed,
+            '--random-seed' => (string) $random_seed,
             '--verbose' => true,
         ]));
         $contents      = $this->getStartOutput();
         $expected      = sprintf("Random Seed:   %s\n\n", $random_seed);
 
         self::assertStringEndsWith($expected, $contents);
+    }
+
+    public function testStartPrintsRandomSeedWhenGivenWithoutRandomOrder(): void
+    {
+        $this->printer = new ResultPrinter($this->output, $this->createOptionsFromArgv([
+            '--random-seed' => '1234',
+            '--verbose' => true,
+        ]));
+
+        self::assertStringEndsWith("Random Seed:   1234\n\n", $this->getStartOutput());
+    }
+
+    public function testStartDoesNotPrintRandomSeedWhenRandomNumberGeneratorsAreNotSeeded(): void
+    {
+        $this->printer = new ResultPrinter($this->output, $this->createOptionsFromArgv(['--verbose' => true]));
+
+        self::assertStringNotContainsString('Random Seed', $this->getStartOutput());
     }
 
     public function testStartPrintsOptionInfoWithSingularForOneProcess(): void

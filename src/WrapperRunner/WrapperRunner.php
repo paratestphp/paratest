@@ -69,9 +69,8 @@ final class WrapperRunner implements RunnerInterface
     private readonly ResultPrinter $printer;
 
     /** @var list<non-empty-list<non-empty-string>> */
-    private array $pending         = [];
-    private int $exitcode          = -1;
-    private bool $executionAborted = false;
+    private array $pending = [];
+    private int $exitcode  = -1;
     /** @var array<positive-int,WrapperWorker> */
     private array $workers = [];
     /** @var array<int,int> */
@@ -212,8 +211,7 @@ final class WrapperRunner implements RunnerInterface
                     $this->exitcode > 0
                     && $this->options->configuration->stopOnFailureThreshold() > 0
                 ) {
-                    $this->executionAborted = $this->executionAborted || $this->pending !== [];
-                    $this->pending          = [];
+                    $this->pending = [];
                 } elseif (($pending = array_shift($this->pending)) !== null) {
                     $worker->assign($pending);
                     $this->batches[$token] += count($pending);
@@ -389,8 +387,9 @@ final class WrapperRunner implements RunnerInterface
                     'unknown' => $testResultSum->numberOfDeprecationsWithUnknownTrigger() + $testResult->numberOfDeprecationsWithUnknownTrigger(),
                 ],
                 array_merge_recursive($testResultSum->retriedTests(), $testResult->retriedTests()),
-                $testResult->wasTimeLimitExceeded() ? $testResult->timeLimitExceededEvent() : ($testResultSum->wasTimeLimitExceeded() ? $testResultSum->timeLimitExceededEvent() : null),
-                $this->executionAborted || $testResultSum->wasExecutionAborted() || $testResult->wasExecutionAborted(),
+                // ParaTest does not support PHPUnit's --timeout, so the time limit of the test run is never exceeded
+                null,
+                $testResultSum->wasExecutionAborted() || $testResult->wasExecutionAborted(),
             );
         }
 
@@ -417,10 +416,11 @@ final class WrapperRunner implements RunnerInterface
         $this->generateJunitLog();
         $this->generateTestDoxLogs($testdoxResults);
 
-        $exitcode = (new ShellExitCodeCalculator())->calculate(
+        $interrupted = false;
+        $exitcode    = (new ShellExitCodeCalculator())->calculate(
             $this->options->configuration,
             $testResultSum,
-            false,
+            $interrupted,
         );
 
         $this->clearFiles($this->statusFiles);

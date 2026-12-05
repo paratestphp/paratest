@@ -87,10 +87,10 @@ final readonly class SuiteLoader
         }
 
         if (! $this->options->configuration->noExtensions()) {
-            // @phpstan-ignore method.deprecated (Keep loading existing PHAR extensions on PHPUnit 13.)
+            // @phpstan-ignore method.deprecated (can be removed when dropping support for PHPUnit 13)
             if ($this->options->configuration->hasPharExtensionDirectory()) {
                 (new PharLoader($emitter))->loadPharExtensionsInDirectory(
-                    // @phpstan-ignore method.deprecated (Keep loading existing PHAR extensions on PHPUnit 13.)
+                    // @phpstan-ignore method.deprecated (can be removed when dropping support for PHPUnit 13)
                     $this->options->configuration->pharExtensionDirectory(),
                 );
             }

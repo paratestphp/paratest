@@ -168,10 +168,10 @@ final class ApplicationForWrapperWorker
 
         $extensionRequiresCodeCoverageCollection = false;
         if (! $this->configuration->noExtensions()) {
-            // @phpstan-ignore method.deprecated (Keep loading existing PHAR extensions on PHPUnit 13.)
+            // @phpstan-ignore method.deprecated (can be removed when dropping support for PHPUnit 13)
             if ($this->configuration->hasPharExtensionDirectory()) {
                 (new PharLoader($emitter))->loadPharExtensionsInDirectory(
-                    // @phpstan-ignore method.deprecated (Keep loading existing PHAR extensions on PHPUnit 13.)
+                    // @phpstan-ignore method.deprecated (can be removed when dropping support for PHPUnit 13)
                     $this->configuration->pharExtensionDirectory(),
                 );
             }
@@ -296,12 +296,13 @@ final class ApplicationForWrapperWorker
 
         file_put_contents($this->testResultFile, serialize($result));
 
+        $started     = true;
         $interrupted = TestResultFacade::wasInterrupted();
         $exitCode    = (new ShellExitCodeCalculator())->calculate($this->configuration, $result, $interrupted);
         $outcome     = (new OutcomeBuilder())->build(
             $result,
             $exitCode,
-            true,
+            $started,
             $interrupted,
             TestResultFacade::stopCondition(),
             $duration,
