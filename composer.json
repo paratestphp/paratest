@@ -40,10 +40,10 @@
         "ext-simplexml": "*",
         "fidry/cpu-core-counter": "^1.5.0",
         "jean85/pretty-package-versions": "^2.1.1",
-        "phpunit/php-code-coverage": "^14.6.1",
+        "phpunit/php-code-coverage": "^14.6.4",
         "phpunit/php-file-iterator": "^7.0.2",
         "phpunit/php-timer": "^9",
-        "phpunit/phpunit": "^13.5.2",
+        "phpunit/phpunit": "^13.5.4",
         "sebastian/environment": "^9.3.3",
         "symfony/console": "^7.4.20 || ^8.1.8",
         "symfony/process": "^7.4.19 || ^8.1.7"
