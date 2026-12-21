@@ -15,15 +15,25 @@ use function array_map;
 use function assert;
 use function clearstatcache;
 use function count;
+use function fclose;
 use function file_get_contents;
 use function filesize;
+use function fopen;
+use function fread;
+use function function_exists;
 use function implode;
 use function is_array;
+use function is_resource;
 use function is_string;
+use function posix_mkfifo;
 use function serialize;
 use function sprintf;
+use function stream_set_blocking;
+use function stream_set_read_buffer;
+use function strlen;
 use function touch;
 use function uniqid;
+use function unlink;
 
 use const DIRECTORY_SEPARATOR;
 
@@ -48,6 +58,10 @@ final class WrapperWorker
     private int $inExecution = 0;
     private InputStream $input;
     private int $exitCode = -1;
+    /** @var resource|null */
+    private $statusStream      = null;
+    private int $statusLength  = 0;
+    private string $lastStatus = '';
 
     /**
      * @param non-empty-string[] $parameters
@@ -68,7 +82,7 @@ final class WrapperWorker
             uniqid(),
         );
         $this->statusFile  = new SplFileInfo($commonTmpFilePath . 'status');
-        touch($this->statusFile->getPathname());
+        $this->createStatusFile($this->statusFile->getPathname());
         $this->progressFile = new SplFileInfo($commonTmpFilePath . 'progress');
         touch($this->progressFile->getPathname());
         $this->unexpectedOutputFile = new SplFileInfo($commonTmpFilePath . 'unexpected_output');
@@ -174,6 +188,42 @@ final class WrapperWorker
         );
     }
 
+    public function __destruct()
+    {
+        if ($this->statusStream === null) {
+            return;
+        }
+
+        fclose($this->statusStream);
+        unlink($this->statusFile->getPathname());
+    }
+
+    /**
+     * Where supported, the status file is a named pipe, so that the runner can sleep until a test file completes
+     * instead of polling the status file size
+     */
+    private function createStatusFile(string $statusFilepath): void
+    {
+        if (! function_exists('posix_mkfifo') || ! @posix_mkfifo($statusFilepath, 0600)) {
+            touch($statusFilepath);
+
+            return;
+        }
+
+        // Opened read-write, so that it neither blocks until the worker opens it nor reports EOF when the worker exits
+        $statusStream = fopen($statusFilepath, 'r+b');
+        assert(is_resource($statusStream));
+        stream_set_blocking($statusStream, false);
+        stream_set_read_buffer($statusStream, 0);
+        $this->statusStream = $statusStream;
+    }
+
+    /** @return resource|null Readable as soon as the worker completes a test file, if the status file is a named pipe */
+    public function getStatusStream()
+    {
+        return $this->statusStream;
+    }
+
     public function start(): void
     {
         $this->process->start();
@@ -203,6 +253,7 @@ final class WrapperWorker
 
         $this->currentlyExecuting = $tests;
         $this->inExecution       += count($tests);
+        $this->writeInput();
     }
 
     public function reset(): void
@@ -213,10 +264,32 @@ final class WrapperWorker
     public function stop(): void
     {
         $this->input->write(self::COMMAND_EXIT);
+        $this->writeInput();
+    }
+
+    /** The process writes the input to the worker on status checks: do it now, not when the runner next polls */
+    private function writeInput(): void
+    {
+        $this->process->isRunning();
     }
 
     public function isFree(): bool
     {
+        if ($this->statusStream !== null) {
+            while (($status = fread($this->statusStream, 8192)) !== false && $status !== '') {
+                $this->statusLength += strlen($status);
+                $this->lastStatus    = $status[-1];
+            }
+
+            $isFree = $this->inExecution === $this->statusLength;
+
+            if ($isFree && $this->inExecution > 0) {
+                $this->exitCode = (int) $this->lastStatus;
+            }
+
+            return $isFree;
+        }
+
         $statusFilepath = $this->statusFile->getPathname();
         clearstatcache(true, $statusFilepath);
 
