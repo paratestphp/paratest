@@ -103,6 +103,16 @@ final class OptionsTest extends TestBase
         self::assertSame(2, $options->configuration->repeat());
     }
 
+    public function testDisableCoverageTargetingIsForwardedToWorkersOnlyWhenGiven(): void
+    {
+        self::assertArrayNotHasKey('disable-coverage-targeting', $this->options->phpunitOptions);
+        self::assertFalse($this->options->configuration->disableCoverageTargeting());
+
+        $options = $this->createOptionsFromArgv(['--disable-coverage-targeting' => true]);
+        self::assertTrue($options->phpunitOptions['disable-coverage-targeting']);
+        self::assertTrue($options->configuration->disableCoverageTargeting());
+    }
+
     public function testRandomSeedIsForwardedToWorkers(): void
     {
         $options = $this->createOptionsFromArgv(['--random-seed' => '42']);
