@@ -96,6 +96,7 @@ final class WrapperRunnerTest extends TestBase
 
         $this->cleanContentFromDir($pidFilesDir);
         $this->cleanContentFromDir($tokenFilesDir);
+        file_put_contents($tmpDir . DIRECTORY_SEPARATOR . 'processes', (string) $processes);
 
         $this->runRunner();
 
