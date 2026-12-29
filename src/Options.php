@@ -115,6 +115,7 @@ final readonly class Options
         'default-time-limit' => true,
         'exclude-source-from-xml-coverage' => true,
         'only-summary-for-coverage-text' => true,
+        'disable-coverage-targeting' => true,
     ];
 
     public bool $needsTeamcity;
@@ -946,6 +947,12 @@ final readonly class Options
                 'coverage-filter',
                 null,
                 InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY,
+                '@see PHPUnit guide, chapter: ' . $chapter,
+            ),
+            new InputOption(
+                'disable-coverage-targeting',
+                null,
+                InputOption::VALUE_NONE,
                 '@see PHPUnit guide, chapter: ' . $chapter,
             ),
             new InputOption(
