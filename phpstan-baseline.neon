@@ -25,12 +25,6 @@ parameters:
 			path: src/Options.php
 
 		-
-			message: '#^Part \$innerValue \(mixed\) of encapsed string cannot be cast to string\.$#'
-			identifier: encapsedStringPart.nonString
-			count: 1
-			path: src/Options.php
-
-		-
 			message: '#^Call to an undefined method Symfony\\Component\\Console\\Application\:\:add\(\)\.$#'
 			identifier: method.notFound
 			count: 1
